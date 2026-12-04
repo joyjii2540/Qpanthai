@@ -5,6 +5,7 @@ import { AssistantNamesModal } from './components/AssistantNamesModal';
 import { InspectorPanel } from './components/InspectorPanel';
 import { ScaledPaperFrame } from './components/ScaledPaperFrame';
 import {
+  AFTER_HOURS_TIME_SLOTS,
   DEFAULT_PAGES,
   DEFAULT_SETTINGS,
   DEFAULT_TIME_SLOTS,
@@ -262,6 +263,14 @@ export default function App() {
     return hasAppointmentText || hasCabText;
   }, [entries, cabinetNotes]);
 
+  const activeTimeSlots = useMemo(
+    () =>
+      settings.sessionMode === 'afterHours'
+        ? AFTER_HOURS_TIME_SLOTS
+        : DEFAULT_TIME_SLOTS,
+    [settings.sessionMode]
+  );
+
   const visiblePages = useMemo(() => {
     if (viewMode === 'page1') return pages.filter((p) => p.id === 'page1');
     if (viewMode === 'page2') return pages.filter((p) => p.id === 'page2');
@@ -313,7 +322,7 @@ export default function App() {
   const handleExportCsv = () => {
     const { rowCount, filledCount } = downloadScheduleCsv({
       pages,
-      timeSlots: DEFAULT_TIME_SLOTS,
+      timeSlots: activeTimeSlots,
       settings,
       entries,
       cabinetNotes,
@@ -460,7 +469,7 @@ export default function App() {
               <ScaledPaperFrame key={page.id} pageLabel={page.title}>
                 <A4ScheduleSheet
                   page={page}
-                  timeSlots={DEFAULT_TIME_SLOTS}
+                  timeSlots={activeTimeSlots}
                   settings={settings}
                   entries={entries}
                   onUpdateEntry={handleUpdateEntry}

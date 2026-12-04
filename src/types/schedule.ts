@@ -1,4 +1,5 @@
 export type ColumnKind = 'practitioner' | 'blank' | 'cabinet';
+export type SessionMode = 'inHours' | 'afterHours';
 
 export interface ScheduleColumn {
   id: string;
@@ -10,6 +11,7 @@ export interface TimeSlot {
   id: string;
   start: string;
   end: string;
+  roundLabel?: string;
   isLunch?: boolean;
   lunchLabel?: string;
 }
@@ -34,7 +36,9 @@ export type FontScalePreset = 'sm' | 'md' | 'lg';
 export type SurfaceTintPreset = 'plain' | 'tinted';
 
 export interface SheetSettings {
+  sessionMode: SessionMode;
   documentTitle: string;
+  afterHoursTitle: string;
   hospitalName: string;
   dateMode: 'blank' | 'custom';
   customDateIso: string; // YYYY-MM-DD

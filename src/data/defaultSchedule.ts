@@ -10,6 +10,12 @@ export const DEFAULT_TIME_SLOTS: TimeSlot[] = [
   { id: 'slot-15', start: '15.00', end: '16.00' },
 ];
 
+export const AFTER_HOURS_TIME_SLOTS: TimeSlot[] = [
+  { id: 'after-1630', start: '16.30', end: '17.30' },
+  { id: 'after-1730', start: '17.30', end: '18.30' },
+  { id: 'after-1830', start: '18.30', end: '19.30' },
+];
+
 export const DEFAULT_PAGES: SchedulePageData[] = [
   {
     id: 'page1',
@@ -38,7 +44,9 @@ export const DEFAULT_PAGES: SchedulePageData[] = [
 ];
 
 export const DEFAULT_SETTINGS: SheetSettings = {
+  sessionMode: 'inHours',
   documentTitle: 'ตารางนัดผู้รับบริการคลินิกแพทย์แผนไทย (ในเวลาราชการ)',
+  afterHoursTitle: 'ตารางนัดผู้รับบริการคลินิกแพทย์แผนไทย (นอกเวลาราชการ)',
   hospitalName: 'โรงพยาบาลพระนครศรีอยุธยา',
   dateMode: 'blank',
   customDateIso: new Date().toISOString().slice(0, 10),

@@ -64,6 +64,8 @@ export async function downloadSchedulePdf(settings: SheetSettings): Promise<numb
       ? settings.customDateIso
       : new Date().toISOString().slice(0, 10);
 
-  pdf.save(`ตารางนัดแพทย์แผนไทย_A4แนวนอน_${dateSuffix}.pdf`);
+  const sessionTag =
+    settings.sessionMode === 'afterHours' ? 'นอกเวลา' : 'ในเวลา';
+  pdf.save(`ตารางนัดแพทย์แผนไทย_${sessionTag}_A4แนวนอน_${dateSuffix}.pdf`);
   return sheetElements.length;
 }

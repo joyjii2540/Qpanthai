@@ -43,20 +43,29 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
   };
   const margin = marginMap[settings.marginPreset];
 
-  // Exact pixel geometry so rows NEVER exceed available paper height
+  // Exact pixel geometry so rows match in-hours proportions and never exceed paper height
   const headerBlockHeight = 52;
-  const tableAreaHeight = A4_HEIGHT_PX - margin.y * 2 - headerBlockHeight;
+  const maxAvailableTableHeight = A4_HEIGHT_PX - margin.y * 2 - headerBlockHeight;
   const theadHeight = 32;
-  const tbodyHeight = tableAreaHeight - theadHeight;
+  const maxTbodyHeight = maxAvailableTableHeight - theadHeight;
 
   const regularSlotCount = timeSlots.filter((s) => !s.isLunch).length;
   const lunchSlotCount = timeSlots.filter((s) => s.isLunch).length;
   const lunchRatio = settings.lunchHeightRatio / 100;
   const totalRowUnits = regularSlotCount + lunchSlotCount * lunchRatio;
-  const regularRowPx = Math.floor(tbodyHeight / totalRowUnits);
-  const lunchRowPx = Math.floor(
-    tbodyHeight - regularRowPx * regularSlotCount
-  );
+  const maxRowPx =
+    settings.fontScale === 'sm' ? 112 : settings.fontScale === 'lg' ? 126 : 120;
+  const rawRegularRowPx = Math.floor(maxTbodyHeight / totalRowUnits);
+  const regularRowPx =
+    lunchSlotCount === 0 && regularSlotCount <= 4
+      ? Math.min(rawRegularRowPx, maxRowPx)
+      : rawRegularRowPx;
+  const lunchRowPx =
+    lunchSlotCount > 0
+      ? Math.floor(maxTbodyHeight - regularRowPx * regularSlotCount)
+      : 0;
+  const tableAreaHeight =
+    theadHeight + regularRowPx * regularSlotCount + lunchRowPx;
 
   // Column width percentages
   const cabinetCols = page.columns.filter((c) => c.kind === 'cabinet');
@@ -131,6 +140,10 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
 
   const cellContentHeight = regularRowPx - 8;
   const cabinetTextareaHeight = regularRowPx - 12;
+  const activeTitle =
+    settings.sessionMode === 'afterHours'
+      ? settings.afterHoursTitle
+      : settings.documentTitle;
 
   return (
     <div
@@ -152,7 +165,7 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
           className="font-bold tracking-tight text-slate-950 leading-tight"
           style={{ fontSize: fontScaleStyles.title }}
         >
-          {settings.documentTitle}
+          {activeTitle}
           {settings.hospitalName ? `\u00A0\u00A0${settings.hospitalName}` : ''}
         </h1>
 

@@ -60,7 +60,9 @@ export function buildScheduleCsvContent({
 
     for (const slot of timeSlots) {
       if (slot.isLunch) continue;
-      const timeRange = `${slot.start} - ${slot.end} น.`;
+      const timeRange = slot.roundLabel
+        ? `${slot.roundLabel} (${slot.start} - ${slot.end} น.)`
+        : `${slot.start} - ${slot.end} น.`;
 
       for (const col of page.columns) {
         const cellKey = `${page.id}__${slot.id}__${col.id}`;
@@ -147,7 +149,9 @@ export function downloadScheduleCsv(params: ExportScheduleCsvParams): {
       ? params.settings.customDateIso
       : new Date().toISOString().slice(0, 10);
 
-  const filename = `ตารางนัดแพทย์แผนไทย_${dateSuffix}.csv`;
+  const sessionTag =
+    params.settings.sessionMode === 'afterHours' ? 'นอกเวลา' : 'ในเวลา';
+  const filename = `ตารางนัดแพทย์แผนไทย_${sessionTag}_${dateSuffix}.csv`;
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
 
