@@ -22,8 +22,8 @@ interface A4ScheduleSheetProps {
   onUpdateCabinetNote: (cellKey: string, value: string) => void;
 }
 
-export const A4_WIDTH_PX = 1122;
-export const A4_HEIGHT_PX = 793;
+export const A4_WIDTH_PX = 1120;
+export const A4_HEIGHT_PX = 790;
 
 export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
   page,
@@ -37,19 +37,26 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
 }) => {
   // Balanced A4 margins (at 96dpi: 1mm ≈ 3.78px)
   const marginMap = {
-    compact: { x: 30, y: 26 },   // ~8mm x 7mm
-    standard: { x: 44, y: 36 },  // ~11.6mm x 9.5mm
-    wide: { x: 60, y: 50 },      // ~15.8mm x 13.2mm
+    compact: { x: 28, y: 24 },   // ~7.4mm x 6.3mm
+    standard: { x: 40, y: 32 },  // ~10.6mm x 8.5mm
+    wide: { x: 54, y: 44 },      // ~14.3mm x 11.6mm
   };
   const margin = marginMap[settings.marginPreset];
 
-  // Proportional row height percentages inside tbody
+  // Exact pixel geometry so rows NEVER exceed available paper height
+  const headerBlockHeight = 52;
+  const tableAreaHeight = A4_HEIGHT_PX - margin.y * 2 - headerBlockHeight;
+  const theadHeight = 32;
+  const tbodyHeight = tableAreaHeight - theadHeight;
+
   const regularSlotCount = timeSlots.filter((s) => !s.isLunch).length;
   const lunchSlotCount = timeSlots.filter((s) => s.isLunch).length;
   const lunchRatio = settings.lunchHeightRatio / 100;
   const totalRowUnits = regularSlotCount + lunchSlotCount * lunchRatio;
-  const regularRowPct = (1 / totalRowUnits) * 100;
-  const lunchRowPct = (lunchRatio / totalRowUnits) * 100;
+  const regularRowPx = Math.floor(tbodyHeight / totalRowUnits);
+  const lunchRowPx = Math.floor(
+    tbodyHeight - regularRowPx * regularSlotCount
+  );
 
   // Column width percentages
   const cabinetCols = page.columns.filter((c) => c.kind === 'cabinet');
@@ -69,7 +76,7 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
     bold: { outer: '2px solid #0f172a', inner: '1.35px solid #1e293b' },
   }[settings.borderWeight];
 
-  // Font scales tuned so 4 rows always fit comfortably inside any A4 margin preset
+  // Font scales + explicit field row height so 4 rows always stay safely inside regularRowPx
   const fontScaleStyles = {
     sm: {
       title: '15.5px',
@@ -79,6 +86,7 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
       lunch: '14.5px',
       label: '11.5px',
       input: '11.5px',
+      fieldRowHeight: '17px',
     },
     md: {
       title: '17px',
@@ -88,6 +96,7 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
       lunch: '15.5px',
       label: '12px',
       input: '12px',
+      fieldRowHeight: '18px',
     },
     lg: {
       title: '18px',
@@ -97,6 +106,7 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
       lunch: '16.5px',
       label: '12.5px',
       input: '12.5px',
+      fieldRowHeight: '19px',
     },
   }[settings.fontScale];
 
@@ -119,6 +129,9 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
     { key: 'symptom', label: 'อาการ', labelWidth: 'w-[36px]' },
   ];
 
+  const cellContentHeight = regularRowPx - 8;
+  const cabinetTextareaHeight = regularRowPx - 12;
+
   return (
     <div
       data-sheet-id={page.id}
@@ -131,9 +144,12 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
       }}
     >
       {/* Document Header */}
-      <header className="shrink-0 flex flex-col items-center justify-center text-center pb-2.5">
+      <header
+        className="shrink-0 flex flex-col items-center justify-center text-center"
+        style={{ height: `${headerBlockHeight}px`, paddingBottom: '6px' }}
+      >
         <h1
-          className="font-bold tracking-tight text-slate-950 leading-snug"
+          className="font-bold tracking-tight text-slate-950 leading-tight"
           style={{ fontSize: fontScaleStyles.title }}
         >
           {settings.documentTitle}
@@ -141,7 +157,7 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
         </h1>
 
         <div
-          className="flex items-baseline justify-center gap-1.5 mt-0.5 text-slate-900"
+          className="flex items-baseline justify-center gap-1.5 mt-0.5 text-slate-900 leading-tight"
           style={{ fontSize: fontScaleStyles.date }}
         >
           <span>วัน</span>
@@ -182,11 +198,15 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
         </div>
       </header>
 
-      {/* Main Grid Table stretches to fill 100% of remaining A4 sheet area */}
-      <div className="flex-1 min-h-0 w-full">
+      {/* Main Grid Table fitted strictly within remaining A4 height */}
+      <div
+        className="relative w-full shrink-0"
+        style={{ height: `${tableAreaHeight}px` }}
+      >
         <table
           className="w-full h-full border-collapse table-fixed"
           style={{
+            height: `${tableAreaHeight}px`,
             border: borderStyles.outer,
           }}
         >
@@ -209,13 +229,14 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
           <thead>
             <tr
               style={{
-                height: '34px',
+                height: `${theadHeight}px`,
                 backgroundColor: headerBg,
               }}
             >
               <th
-                className="font-bold text-slate-950 text-center align-middle px-1"
+                className="font-bold text-slate-950 text-center align-middle px-1 overflow-hidden"
                 style={{
+                  height: `${theadHeight}px`,
                   fontSize: fontScaleStyles.th,
                   border: borderStyles.inner,
                   borderBottom: borderStyles.outer,
@@ -226,8 +247,9 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
               {page.columns.map((col) => (
                 <th
                   key={col.id}
-                  className="font-bold text-slate-950 text-center align-middle px-1.5"
+                  className="font-bold text-slate-950 text-center align-middle px-1 overflow-hidden"
                   style={{
+                    height: `${theadHeight}px`,
                     fontSize: fontScaleStyles.th,
                     border: borderStyles.inner,
                     borderBottom: borderStyles.outer,
@@ -239,8 +261,9 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
                     onChange={(e) =>
                       onUpdateColumnLabel(page.id, col.id, e.target.value)
                     }
+                    title="คลิกเพื่อแก้ไขชื่อ"
                     aria-label={`ชื่อคอลัมน์ ${col.label || 'ช่องว่าง'}`}
-                    className="w-full text-center font-bold bg-transparent outline-none focus:bg-teal-50/70 rounded px-1 py-0.5 transition-colors select-text cursor-text"
+                    className="w-full h-[24px] leading-none text-center font-bold bg-transparent outline-none hover:bg-teal-50/50 focus:bg-teal-50/80 rounded px-1 py-0 transition-colors select-text cursor-text"
                   />
                 </th>
               ))}
@@ -254,28 +277,30 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
                   <tr
                     key={slot.id}
                     style={{
-                      height: `${lunchRowPct}%`,
+                      height: `${lunchRowPx}px`,
                       backgroundColor: lunchBg,
                     }}
                   >
                     <td
-                      className="text-center align-middle px-1 text-slate-900 font-medium tabular-nums"
+                      className="text-center align-middle px-1 text-slate-900 font-medium tabular-nums overflow-hidden"
                       style={{
+                        height: `${lunchRowPx}px`,
                         fontSize: fontScaleStyles.time,
                         border: borderStyles.inner,
                         borderTop: borderStyles.outer,
                         borderBottom: borderStyles.outer,
                       }}
                     >
-                      <div className="flex flex-col items-center justify-center leading-[1.2]">
+                      <div className="flex flex-col items-center justify-center leading-[1.15]">
                         <span>{slot.start} –</span>
                         <span>{slot.end} น.</span>
                       </div>
                     </td>
                     <td
                       colSpan={page.columns.length}
-                      className="text-center align-middle font-bold text-slate-900 tracking-wide"
+                      className="text-center align-middle font-bold text-slate-900 tracking-wide overflow-hidden"
                       style={{
+                        height: `${lunchRowPx}px`,
                         fontSize: fontScaleStyles.lunch,
                         border: borderStyles.inner,
                         borderTop: borderStyles.outer,
@@ -289,16 +314,17 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
               }
 
               return (
-                <tr key={slot.id} style={{ height: `${regularRowPct}%` }}>
+                <tr key={slot.id} style={{ height: `${regularRowPx}px` }}>
                   {/* Time Column */}
                   <td
-                    className="text-center align-middle px-1 text-slate-900 font-medium tabular-nums"
+                    className="text-center align-middle px-1 text-slate-900 font-medium tabular-nums overflow-hidden"
                     style={{
+                      height: `${regularRowPx}px`,
                       fontSize: fontScaleStyles.time,
                       border: borderStyles.inner,
                     }}
                   >
-                    <div className="flex flex-col items-center justify-center leading-[1.25]">
+                    <div className="flex flex-col items-center justify-center leading-[1.2]">
                       <span>{slot.start} –</span>
                       <span>{slot.end} น.</span>
                     </div>
@@ -313,11 +339,17 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
                       return (
                         <td
                           key={col.id}
-                          className="align-top p-1.5 relative group"
-                          style={{ border: borderStyles.inner }}
+                          className="align-top p-1 relative overflow-hidden"
+                          style={{
+                            height: `${regularRowPx}px`,
+                            border: borderStyles.inner,
+                          }}
                         >
                           {col.kind === 'cabinet' && settings.showCabinetLines ? (
-                            <div className="h-full flex flex-col justify-between py-0.5">
+                            <div
+                              className="flex flex-col justify-evenly overflow-hidden"
+                              style={{ height: `${cabinetTextareaHeight}px` }}
+                            >
                               {[0, 1, 2].map((lineIdx) => (
                                 <div
                                   key={lineIdx}
@@ -327,13 +359,17 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
                             </div>
                           ) : (
                             <textarea
+                              rows={1}
                               value={noteVal}
                               onChange={(e) =>
                                 onUpdateCabinetNote(cellKey, e.target.value)
                               }
                               aria-label={`${col.label || 'ช่องว่าง'} เวลา ${slot.start}-${slot.end}`}
-                              className="w-full h-full resize-none bg-transparent outline-none text-center text-slate-900 leading-snug focus:bg-teal-50/40 rounded p-0.5 transition-colors select-text cursor-text"
-                              style={{ fontSize: fontScaleStyles.input }}
+                              className="w-full resize-none bg-transparent outline-none text-center text-slate-900 leading-snug focus:bg-teal-50/40 rounded p-0.5 transition-colors select-text cursor-text overflow-hidden"
+                              style={{
+                                height: `${cabinetTextareaHeight}px`,
+                                fontSize: fontScaleStyles.input,
+                              }}
                             />
                           )}
                         </td>
@@ -350,14 +386,21 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
                     return (
                       <td
                         key={col.id}
-                        className="align-middle px-2 py-1"
-                        style={{ border: borderStyles.inner }}
+                        className="align-middle px-2 py-0.5 overflow-hidden"
+                        style={{
+                          height: `${regularRowPx}px`,
+                          border: borderStyles.inner,
+                        }}
                       >
-                        <div className="h-full flex flex-col justify-evenly">
+                        <div
+                          className="flex flex-col justify-between overflow-hidden"
+                          style={{ height: `${cellContentHeight}px` }}
+                        >
                           {fields.map((f) => (
                             <div
                               key={f.key}
-                              className="flex items-baseline gap-1 min-w-0"
+                              className="flex items-center gap-1 min-w-0"
+                              style={{ height: fontScaleStyles.fieldRowHeight }}
                             >
                               <span
                                 className={`${f.labelWidth} shrink-0 font-medium text-slate-800 leading-none`}
@@ -366,7 +409,7 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
                                 {f.label}
                               </span>
                               <div
-                                className={`flex-1 min-w-0 pb-[1px] ${writingLineClass}`}
+                                className={`flex-1 min-w-0 h-full flex items-center ${writingLineClass}`}
                               >
                                 <input
                                   type="text"
@@ -375,7 +418,7 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
                                     onUpdateEntry(cellKey, f.key, e.target.value)
                                   }
                                   aria-label={`${col.label} ${slot.start}-${slot.end} ${f.label}`}
-                                  className="w-full bg-transparent outline-none text-slate-950 leading-[1.2] focus:bg-teal-50/50 rounded-xs px-0.5 py-0 transition-colors select-text cursor-text"
+                                  className="w-full h-full bg-transparent outline-none text-slate-950 leading-none focus:bg-teal-50/50 rounded-xs px-0.5 py-0 m-0 border-0 transition-colors select-text cursor-text"
                                   style={{ fontSize: fontScaleStyles.input }}
                                 />
                               </div>

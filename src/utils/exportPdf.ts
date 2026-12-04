@@ -4,8 +4,8 @@ import { SheetSettings } from '../types/schedule';
 
 async function captureSheetPng(el: HTMLElement): Promise<string> {
   const baseOptions = {
-    width: 1122,
-    height: 793,
+    width: 1120,
+    height: 790,
     pixelRatio: 2.5,
     backgroundColor: '#ffffff',
     cacheBust: true,

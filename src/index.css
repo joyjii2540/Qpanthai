@@ -95,11 +95,14 @@
     margin: 0 !important;
     border: none !important;
     box-shadow: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
 
   .a4-sheet {
-    width: 296.5mm !important;
-    height: 209.5mm !important;
+    width: 1120px !important;
+    height: 790px !important;
     box-shadow: none !important;
     border: none !important;
     overflow: hidden !important;

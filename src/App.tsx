@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, FileDown, Printer, SlidersHorizontal } from 'lucide-react';
+import { Download, FileDown, Printer, SlidersHorizontal, Users } from 'lucide-react';
 import { A4ScheduleSheet } from './components/A4ScheduleSheet';
+import { AssistantNamesModal } from './components/AssistantNamesModal';
 import { InspectorPanel } from './components/InspectorPanel';
 import { ScaledPaperFrame } from './components/ScaledPaperFrame';
 import {
@@ -96,6 +97,7 @@ export default function App() {
   );
   const [viewMode, setViewMode] = useState<ViewMode>('both');
   const [showSidebarMobile, setShowSidebarMobile] = useState<boolean>(false);
+  const [showNamesModal, setShowNamesModal] = useState<boolean>(false);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
@@ -185,6 +187,26 @@ export default function App() {
     );
   };
 
+  const handleMoveColumn = (
+    pageId: 'page1' | 'page2',
+    colId: string,
+    direction: 'up' | 'down'
+  ) => {
+    setPages((prev) =>
+      prev.map((page) => {
+        if (page.id !== pageId) return page;
+        const idx = page.columns.findIndex((c) => c.id === colId);
+        if (idx < 0) return page;
+        const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+        if (targetIdx < 0 || targetIdx >= page.columns.length) return page;
+        const nextCols = [...page.columns];
+        const [moved] = nextCols.splice(idx, 1);
+        nextCols.splice(targetIdx, 0, moved);
+        return { ...page, columns: nextCols };
+      })
+    );
+  };
+
   const handleAddColumn = (pageId: 'page1' | 'page2', kind: ColumnKind) => {
     setPages((prev) =>
       prev.map((page) => {
@@ -196,7 +218,7 @@ export default function App() {
             ? `ตู้อบ ${count}`
             : kind === 'blank'
             ? ''
-            : `ผู้ตรวจ ${count}`;
+            : `ผู้ช่วย ${count}`;
         const newCol = {
           id: `${pageId}-${kind}-${Date.now()}`,
           label,
@@ -371,6 +393,7 @@ export default function App() {
             pages={pages}
             onUpdateColumnLabel={handleUpdateColumnLabel}
             onUpdateColumnKind={handleUpdateColumnKind}
+            onMoveColumn={handleMoveColumn}
             onAddColumn={handleAddColumn}
             onRemoveColumn={handleRemoveColumn}
             onResetDefaults={handleResetDefaults}
@@ -393,6 +416,14 @@ export default function App() {
                   {actionNotice}
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() => setShowNamesModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5 text-teal-700" />
+                <span>แก้ไขชื่อผู้ช่วย</span>
+              </button>
               <button
                 type="button"
                 onClick={handlePrint}
@@ -442,6 +473,17 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      <AssistantNamesModal
+        open={showNamesModal}
+        onClose={() => setShowNamesModal(false)}
+        pages={pages}
+        onUpdateColumnLabel={handleUpdateColumnLabel}
+        onUpdateColumnKind={handleUpdateColumnKind}
+        onMoveColumn={handleMoveColumn}
+        onAddColumn={handleAddColumn}
+        onRemoveColumn={handleRemoveColumn}
+      />
     </div>
   );
 }

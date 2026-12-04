@@ -5,8 +5,8 @@ interface ScaledPaperFrameProps {
   pageLabel: string;
 }
 
-const PAPER_WIDTH = 1122;
-const PAPER_HEIGHT = 793;
+const PAPER_WIDTH = 1120;
+const PAPER_HEIGHT = 790;
 
 export const ScaledPaperFrame: React.FC<ScaledPaperFrameProps> = ({
   children,
@@ -35,7 +35,7 @@ export const ScaledPaperFrame: React.FC<ScaledPaperFrameProps> = ({
 
   return (
     <div className="print-sheet-page w-full flex flex-col items-center">
-      <div className="no-print w-full max-w-[1123px] flex items-center justify-between mb-2 px-1">
+      <div className="no-print w-full max-w-[1120px] flex items-center justify-between mb-2 px-1">
         <span className="text-xs font-medium text-slate-600">{pageLabel}</span>
         <span className="text-xs font-mono-num text-slate-500">
           A4 แนวนอน · 297 × 210 มม. · ย่อ/ขยาย {Math.round(scale * 100)}%
@@ -44,7 +44,7 @@ export const ScaledPaperFrame: React.FC<ScaledPaperFrameProps> = ({
 
       <div
         ref={containerRef}
-        className="print-inner-box w-full max-w-[1123px]"
+        className="print-inner-box w-full max-w-[1120px]"
         style={{
           height: `${Math.round(PAPER_HEIGHT * scale)}px`,
         }}
