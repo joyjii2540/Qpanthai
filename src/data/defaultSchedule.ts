@@ -43,13 +43,32 @@ export const DEFAULT_PAGES: SchedulePageData[] = [
   },
 ];
 
+export function getTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function addDaysIso(isoDate: string, deltaDays: number): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return getTodayIso();
+  const [y, m, d] = parts;
+  const dt = new Date(y, m - 1, d + deltaDays);
+  const ny = dt.getFullYear();
+  const nm = String(dt.getMonth() + 1).padStart(2, '0');
+  const nd = String(dt.getDate()).padStart(2, '0');
+  return `${ny}-${nm}-${nd}`;
+}
+
 export const DEFAULT_SETTINGS: SheetSettings = {
   sessionMode: 'inHours',
   documentTitle: 'ตารางนัดผู้รับบริการคลินิกแพทย์แผนไทย (ในเวลาราชการ)',
   afterHoursTitle: 'ตารางนัดผู้รับบริการคลินิกแพทย์แผนไทย (นอกเวลาราชการ)',
   hospitalName: 'โรงพยาบาลพระนครศรีอยุธยา',
   dateMode: 'blank',
-  customDateIso: new Date().toISOString().slice(0, 10),
+  customDateIso: getTodayIso(),
   marginPreset: 'standard',
   borderWeight: 'medium',
   lineStyle: 'dotted',
@@ -105,3 +124,72 @@ export function formatThaiDateParts(isoDate: string): {
     yearBe: String(y + 543),
   };
 }
+
+export function formatThaiDateFull(isoDate: string): string {
+  const parts = formatThaiDateParts(isoDate);
+  if (!parts.dayNum) return isoDate;
+  return `วัน${parts.dayName} ที่ ${parts.dayNum} ${parts.monthName} พ.ศ. ${parts.yearBe}`;
+}
+
+export function getNextContinuousSlot(
+  timeSlots: TimeSlot[],
+  slotId: string
+): TimeSlot | null {
+  const idx = timeSlots.findIndex((s) => s.id === slotId);
+  if (idx < 0 || idx + 1 >= timeSlots.length) return null;
+  const next = timeSlots[idx + 1];
+  if (!next || next.isLunch) return null;
+  return next;
+}
+
+export function resolveSlotInfo(
+  slotId: string,
+  durationHours?: 1 | 2
+): {
+  label: string;
+  sessionMode: 'inHours' | 'afterHours';
+  order: number;
+  isTwoHours: boolean;
+} {
+  const inIdx = DEFAULT_TIME_SLOTS.findIndex((s) => s.id === slotId);
+  if (inIdx >= 0) {
+    const slot = DEFAULT_TIME_SLOTS[inIdx];
+    const next =
+      durationHours === 2
+        ? getNextContinuousSlot(DEFAULT_TIME_SLOTS, slotId)
+        : null;
+    return {
+      label: next
+        ? `${slot.start} – ${next.end} น. (2 ชม.)`
+        : `${slot.start} – ${slot.end} น.`,
+      sessionMode: 'inHours',
+      order: inIdx,
+      isTwoHours: Boolean(next),
+    };
+  }
+
+  const ahIdx = AFTER_HOURS_TIME_SLOTS.findIndex((s) => s.id === slotId);
+  if (ahIdx >= 0) {
+    const slot = AFTER_HOURS_TIME_SLOTS[ahIdx];
+    const next =
+      durationHours === 2
+        ? getNextContinuousSlot(AFTER_HOURS_TIME_SLOTS, slotId)
+        : null;
+    return {
+      label: next
+        ? `${slot.start} – ${next.end} น. (นอกเวลา · 2 ชม.)`
+        : `${slot.start} – ${slot.end} น. (นอกเวลา)`,
+      sessionMode: 'afterHours',
+      order: 100 + ahIdx,
+      isTwoHours: Boolean(next),
+    };
+  }
+
+  return {
+    label: slotId,
+    sessionMode: 'inHours',
+    order: 50,
+    isTwoHours: false,
+  };
+}
+

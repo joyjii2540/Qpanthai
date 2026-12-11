@@ -68,9 +68,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     }`;
 
   return (
-    <aside className="no-print w-full lg:w-[310px] h-full shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col">
+    <aside className="no-print w-full lg:w-[276px] xl:w-[284px] h-full shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col">
       {/* Top Pinned Session Switcher + Clean 3-Tab Bar */}
-      <div className="p-4 border-b border-slate-200 space-y-3.5 shrink-0">
+      <div className="p-4 border-b border-slate-200 space-y-3 shrink-0">
         <div className="space-y-1.5">
           <span className="block text-xs font-semibold text-slate-800">
             ประเภทใบนัด
@@ -174,7 +174,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         onChange={(e) =>
                           onUpdateColumnLabel(page.id, col.id, e.target.value)
                         }
-                        className="flex-1 min-w-0 px-2.5 py-1.5 text-xs text-slate-900 bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-600"
+                        className="flex-1 min-w-0 px-2 py-1.5 text-xs text-slate-900 bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-600"
                       />
                       <select
                         value={col.kind}
@@ -186,7 +186,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                           )
                         }
                         aria-label={`ประเภทช่อง ${col.label || 'ช่องว่าง'}`}
-                        className="px-1.5 py-1.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:border-teal-600 shrink-0"
+                        className="w-[62px] px-1 py-1.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:border-teal-600 shrink-0"
                       >
                         <option value="practitioner">ผู้ช่วย</option>
                         <option value="blank">ช่องว่าง</option>

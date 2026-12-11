@@ -1,12 +1,20 @@
-import { formatThaiDateParts } from '../data/defaultSchedule';
+import {
+  AFTER_HOURS_TIME_SLOTS,
+  DEFAULT_TIME_SLOTS,
+  formatThaiDateFull,
+  getNextContinuousSlot,
+  getTodayIso,
+} from '../data/defaultSchedule';
 import {
   AppointmentEntry,
   SchedulePageData,
+  SchedulesByDate,
   SheetSettings,
   TimeSlot,
 } from '../types/schedule';
 
 interface ExportScheduleCsvParams {
+  dateIso: string;
   pages: SchedulePageData[];
   timeSlots: TimeSlot[];
   settings: SheetSettings;
@@ -23,19 +31,10 @@ function escapeCsvCell(value: string): string {
   return safeValue;
 }
 
-function formatDateLabel(settings: SheetSettings): string {
-  if (settings.dateMode !== 'custom') {
-    return '';
-  }
-  const parts = formatThaiDateParts(settings.customDateIso);
-  if (!parts.dayNum) return settings.customDateIso;
-  return `วัน${parts.dayName} ที่ ${parts.dayNum} ${parts.monthName} พ.ศ. ${parts.yearBe}`;
-}
-
 export function buildScheduleCsvContent({
+  dateIso,
   pages,
   timeSlots,
-  settings,
   entries,
   cabinetNotes,
 }: ExportScheduleCsvParams): { csv: string; rowCount: number; filledCount: number } {
@@ -51,20 +50,26 @@ export function buildScheduleCsvContent({
     'อาการ / บันทึก',
   ];
 
-  const dateLabel = formatDateLabel(settings);
+  const dateLabel = formatThaiDateFull(dateIso);
   const allRows: string[][] = [];
   const filledRows: string[][] = [];
 
   for (const page of pages) {
     const pageLabel = page.id === 'page1' ? 'แผ่นที่ 1' : 'แผ่นที่ 2';
 
-    for (const slot of timeSlots) {
+    for (let slotIdx = 0; slotIdx < timeSlots.length; slotIdx++) {
+      const slot = timeSlots[slotIdx];
       if (slot.isLunch) continue;
-      const timeRange = slot.roundLabel
-        ? `${slot.roundLabel} (${slot.start} - ${slot.end} น.)`
-        : `${slot.start} - ${slot.end} น.`;
+      const prevSlot = slotIdx > 0 && !timeSlots[slotIdx - 1].isLunch ? timeSlots[slotIdx - 1] : null;
 
       for (const col of page.columns) {
+        if (col.kind === 'practitioner' && prevSlot) {
+          const prevKey = `${page.id}__${prevSlot.id}__${col.id}`;
+          if (entries[prevKey]?.durationHours === 2) {
+            continue;
+          }
+        }
+
         const cellKey = `${page.id}__${slot.id}__${col.id}`;
         const colName = col.label.trim() || 'ช่องว่าง';
         const colType =
@@ -72,7 +77,7 @@ export function buildScheduleCsvContent({
             ? 'ตู้อบ'
             : col.kind === 'blank'
             ? 'ช่องว่าง'
-            : 'ผู้ให้บริการ';
+            : 'ผู้ช่วย';
 
         if (col.kind === 'practitioner') {
           const entry = entries[cellKey] ?? {
@@ -81,6 +86,14 @@ export function buildScheduleCsvContent({
             phone: '',
             symptom: '',
           };
+          const nextSlot =
+            entry.durationHours === 2
+              ? getNextContinuousSlot(timeSlots, slot.id)
+              : null;
+          const timeRange = nextSlot
+            ? `${slot.start} - ${nextSlot.end} น. (2 ชม.)`
+            : `${slot.start} - ${slot.end} น.`;
+
           const row = [
             dateLabel,
             pageLabel,
@@ -102,6 +115,7 @@ export function buildScheduleCsvContent({
             filledRows.push(row);
           }
         } else {
+          const timeRange = `${slot.start} - ${slot.end} น.`;
           const note = (cabinetNotes[cellKey] ?? '').trim();
           const row = [
             dateLabel,
@@ -139,19 +153,7 @@ export function buildScheduleCsvContent({
   };
 }
 
-export function downloadScheduleCsv(params: ExportScheduleCsvParams): {
-  rowCount: number;
-  filledCount: number;
-} {
-  const { csv, rowCount, filledCount } = buildScheduleCsvContent(params);
-  const dateSuffix =
-    params.settings.dateMode === 'custom' && params.settings.customDateIso
-      ? params.settings.customDateIso
-      : new Date().toISOString().slice(0, 10);
-
-  const sessionTag =
-    params.settings.sessionMode === 'afterHours' ? 'นอกเวลา' : 'ในเวลา';
-  const filename = `ตารางนัดแพทย์แผนไทย_${sessionTag}_${dateSuffix}.csv`;
+function triggerCsvDownload(csv: string, filename: string): void {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
 
@@ -162,6 +164,117 @@ export function downloadScheduleCsv(params: ExportScheduleCsvParams): {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
 
+export function downloadScheduleCsv(params: ExportScheduleCsvParams): {
+  rowCount: number;
+  filledCount: number;
+} {
+  const { csv, rowCount, filledCount } = buildScheduleCsvContent(params);
+  const dateSuffix = params.dateIso || getTodayIso();
+  const sessionTag =
+    params.settings.sessionMode === 'afterHours' ? 'นอกเวลา' : 'ในเวลา';
+  const filename = `ตารางนัดแพทย์แผนไทย_${sessionTag}_${dateSuffix}.csv`;
+
+  triggerCsvDownload(csv, filename);
   return { rowCount, filledCount };
+}
+
+export function downloadAllBookingsCsv(
+  pages: SchedulePageData[],
+  schedulesByDate: SchedulesByDate
+): number {
+  const headers = [
+    'วันที่',
+    'ประเภทใบนัด',
+    'แผ่นที่',
+    'ช่วงเวลา',
+    'ผู้ช่วย / ช่อง',
+    'ชื่อผู้รับบริการ',
+    'HN',
+    'เบอร์โทร',
+    'อาการ / บันทึก',
+  ];
+
+  const allSlots = [
+    ...DEFAULT_TIME_SLOTS.filter((s) => !s.isLunch).map((s) => ({
+      ...s,
+      session: 'ในเวลาราชการ',
+    })),
+    ...AFTER_HOURS_TIME_SLOTS.map((s) => ({
+      ...s,
+      session: 'นอกเวลาราชการ',
+    })),
+  ];
+
+  const rows: string[][] = [];
+  const sortedDates = Object.keys(schedulesByDate).sort();
+
+  for (const dateIso of sortedDates) {
+    const dayData = schedulesByDate[dateIso];
+    if (!dayData) continue;
+    const dateLabel = formatThaiDateFull(dateIso);
+
+    for (const page of pages) {
+      const pageLabel = page.id === 'page1' ? 'แผ่นที่ 1' : 'แผ่นที่ 2';
+      for (const slot of allSlots) {
+        for (const col of page.columns) {
+          const cellKey = `${page.id}__${slot.id}__${col.id}`;
+          const colName = col.label.trim() || 'ช่องว่าง';
+          if (col.kind === 'practitioner') {
+            const e = dayData.entries[cellKey];
+            if (e && (e.name.trim() || e.hn.trim() || e.phone.trim() || e.symptom.trim())) {
+              const sourceList =
+                slot.session === 'นอกเวลาราชการ'
+                  ? AFTER_HOURS_TIME_SLOTS
+                  : DEFAULT_TIME_SLOTS;
+              const nextSlot =
+                e.durationHours === 2
+                  ? getNextContinuousSlot(sourceList, slot.id)
+                  : null;
+              const timeRange = nextSlot
+                ? `${slot.start} - ${nextSlot.end} น. (2 ชม.)`
+                : `${slot.start} - ${slot.end} น.`;
+
+              rows.push([
+                dateLabel,
+                slot.session,
+                pageLabel,
+                timeRange,
+                colName,
+                e.name.trim(),
+                e.hn.trim(),
+                e.phone.trim(),
+                e.symptom.trim(),
+              ]);
+            }
+          } else {
+            const timeRange = `${slot.start} - ${slot.end} น.`;
+            const note = (dayData.cabinetNotes[cellKey] ?? '').trim();
+            if (note) {
+              rows.push([
+                dateLabel,
+                slot.session,
+                pageLabel,
+                timeRange,
+                colName,
+                '',
+                '',
+                '',
+                note,
+              ]);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const csvLines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => row.map(escapeCsvCell).join(',')),
+  ];
+  const csv = `\uFEFF${csvLines.join('\r\n')}`;
+  triggerCsvDownload(csv, `รายการนัดแพทย์แผนไทย_ทั้งหมด_${getTodayIso()}.csv`);
+  return rows.length;
 }

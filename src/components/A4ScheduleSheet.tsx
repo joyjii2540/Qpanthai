@@ -17,6 +17,13 @@ interface A4ScheduleSheetProps {
     field: keyof AppointmentEntry,
     value: string
   ) => void;
+  onEntryBlur?: (cellKey: string, field: keyof AppointmentEntry) => void;
+  onToggleDuration?: (
+    pageId: 'page1' | 'page2',
+    slotId: string,
+    colId: string,
+    nextSlotId: string | null
+  ) => void;
   onUpdateColumnLabel: (pageId: 'page1' | 'page2', colId: string, label: string) => void;
   cabinetNotes: Record<string, string>;
   onUpdateCabinetNote: (cellKey: string, value: string) => void;
@@ -31,6 +38,8 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
   settings,
   entries,
   onUpdateEntry,
+  onEntryBlur,
+  onToggleDuration,
   onUpdateColumnLabel,
   cabinetNotes,
   onUpdateCabinetNote,
@@ -284,7 +293,7 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
           </thead>
 
           <tbody>
-            {timeSlots.map((slot) => {
+            {timeSlots.map((slot, slotIndex) => {
               if (slot.isLunch) {
                 return (
                   <tr
@@ -326,6 +335,12 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
                 );
               }
 
+              const prevSlot = slotIndex > 0 ? timeSlots[slotIndex - 1] : null;
+              const nextSlot =
+                slotIndex + 1 < timeSlots.length && !timeSlots[slotIndex + 1].isLunch
+                  ? timeSlots[slotIndex + 1]
+                  : null;
+
               return (
                 <tr key={slot.id} style={{ height: `${regularRowPx}px` }}>
                   {/* Time Column */}
@@ -345,6 +360,17 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
 
                   {/* Practitioner / Blank / Cabinet Columns */}
                   {page.columns.map((col) => {
+                    if (
+                      col.kind === 'practitioner' &&
+                      prevSlot &&
+                      !prevSlot.isLunch
+                    ) {
+                      const prevKey = `${page.id}__${prevSlot.id}__${col.id}`;
+                      if (entries[prevKey]?.durationHours === 2) {
+                        return null;
+                      }
+                    }
+
                     const cellKey = `${page.id}__${slot.id}__${col.id}`;
 
                     if (col.kind === 'cabinet' || col.kind === 'blank') {
@@ -396,19 +422,79 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
                       symptom: '',
                     };
 
+                    const canSpanTwoHours = Boolean(nextSlot);
+                    const isTwoHours =
+                      canSpanTwoHours && entry.durationHours === 2;
+                    const tdHeight = isTwoHours
+                      ? regularRowPx * 2
+                      : regularRowPx;
+                    const innerHeight = isTwoHours
+                      ? tdHeight - 12
+                      : cellContentHeight;
+
                     return (
                       <td
                         key={col.id}
-                        className="align-middle px-2 py-0.5 overflow-hidden"
+                        rowSpan={isTwoHours ? 2 : 1}
+                        className="group relative align-middle px-2 py-0.5 overflow-hidden"
                         style={{
-                          height: `${regularRowPx}px`,
+                          height: `${tdHeight}px`,
                           border: borderStyles.inner,
+                          backgroundColor: isTwoHours
+                            ? settings.surfaceTint === 'tinted'
+                              ? '#f8fafc'
+                              : '#ffffff'
+                            : undefined,
                         }}
                       >
+                        {!isTwoHours && canSpanTwoHours && nextSlot && onToggleDuration && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onToggleDuration(
+                                page.id,
+                                slot.id,
+                                col.id,
+                                nextSlot.id
+                              )
+                            }
+                            title={`รวมเป็นนัด 2 ชั่วโมง (${slot.start}–${nextSlot.end} น.)`}
+                            className="no-print opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 transition-opacity absolute top-1 right-1 z-10 px-1.5 py-0.5 text-[10px] font-medium text-teal-800 bg-white/95 hover:bg-teal-50 border border-slate-200 rounded cursor-pointer"
+                          >
+                            2 ชม.
+                          </button>
+                        )}
+
                         <div
-                          className="flex flex-col justify-between overflow-hidden"
-                          style={{ height: `${cellContentHeight}px` }}
+                          className={`flex flex-col overflow-hidden ${
+                            isTwoHours ? 'justify-center gap-2' : 'justify-between'
+                          }`}
+                          style={{ height: `${innerHeight}px` }}
                         >
+                          {isTwoHours && nextSlot && (
+                            <div className="flex items-center justify-between gap-1 pb-0.5 border-b border-slate-300/70">
+                              <span className="text-[11px] font-bold text-slate-800 tabular-nums leading-none">
+                                นัด 2 ชม. · {slot.start}–{nextSlot.end} น.
+                              </span>
+                              {onToggleDuration && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onToggleDuration(
+                                      page.id,
+                                      slot.id,
+                                      col.id,
+                                      null
+                                    )
+                                  }
+                                  className="no-print text-[10px] font-medium text-slate-600 hover:text-red-700 px-1.5 py-0.5 rounded bg-white hover:bg-red-50 border border-slate-200 transition-colors cursor-pointer leading-none"
+                                >
+                                  แยก 1 ชม.
+                                </button>
+                              )}
+                            </div>
+                          )}
+
                           {fields.map((f) => (
                             <div
                               key={f.key}
@@ -427,10 +513,20 @@ export const A4ScheduleSheet: React.FC<A4ScheduleSheetProps> = ({
                                 <input
                                   type="text"
                                   value={entry[f.key]}
+                                  list={
+                                    f.key === 'name'
+                                      ? 'clinic-patient-names'
+                                      : f.key === 'hn'
+                                      ? 'clinic-patient-hns'
+                                      : undefined
+                                  }
                                   onChange={(e) =>
                                     onUpdateEntry(cellKey, f.key, e.target.value)
                                   }
-                                  aria-label={`${col.label} ${slot.start}-${slot.end} ${f.label}`}
+                                  onBlur={() => onEntryBlur?.(cellKey, f.key)}
+                                  aria-label={`${col.label} ${slot.start}-${
+                                    isTwoHours && nextSlot ? nextSlot.end : slot.end
+                                  } ${f.label}`}
                                   className="w-full h-full bg-transparent outline-none text-slate-950 leading-none focus:bg-teal-50/50 rounded-xs px-0.5 py-0 m-0 border-0 transition-colors select-text cursor-text"
                                   style={{ fontSize: fontScaleStyles.input }}
                                 />

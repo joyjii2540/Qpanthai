@@ -21,6 +21,7 @@ export interface AppointmentEntry {
   hn: string;
   phone: string;
   symptom: string;
+  durationHours?: 1 | 2;
 }
 
 export interface SchedulePageData {
@@ -51,6 +52,23 @@ export interface SheetSettings {
   cabinetColumnWidthPct: number; // e.g. 6 to 13
   showCabinetLines: boolean;
   lunchHeightRatio: number; // percentage of normal row height, e.g. 42 to 65
+}
+
+export interface DailyScheduleData {
+  entries: Record<string, AppointmentEntry>;
+  cabinetNotes: Record<string, string>;
+}
+
+export type SchedulesByDate = Record<string, DailyScheduleData>;
+
+export interface PatientProfile {
+  id: string;
+  name: string;
+  hn: string;
+  phone: string;
+  defaultSymptom: string;
+  notes?: string;
+  updatedAt: string;
 }
 
 export type ViewMode = 'both' | 'page1' | 'page2';
