@@ -19,6 +19,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Crisp dotted writing lines that align cleanly across every cell */
 .writing-line-dotted {
   background-image: radial-gradient(circle, #475569 0.7px, transparent 0.85px);

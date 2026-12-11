@@ -9,12 +9,12 @@ import {
   Printer,
   SlidersHorizontal,
   UserRound,
-  Users,
+  X,
 } from 'lucide-react';
 import { A4ScheduleSheet } from './components/A4ScheduleSheet';
-import { AssistantNamesModal } from './components/AssistantNamesModal';
 import { BookingModal } from './components/BookingModal';
 import { InspectorPanel } from './components/InspectorPanel';
+import { MobileScheduleView } from './components/MobileScheduleView';
 import { PatientHistoryModal } from './components/PatientHistoryModal';
 import { ScaledPaperFrame } from './components/ScaledPaperFrame';
 import { UpcomingBookingsModal } from './components/UpcomingBookingsModal';
@@ -231,14 +231,20 @@ export default function App() {
   );
 
   const [viewMode, setViewMode] = useState<ViewMode>('both');
+  const [mobileDisplayMode, setMobileDisplayMode] = useState<'mobile' | 'paper'>(
+    'mobile'
+  );
   const [showSidebarMobile, setShowSidebarMobile] = useState<boolean>(false);
-  const [showNamesModal, setShowNamesModal] = useState<boolean>(false);
   const [showBookingModal, setShowBookingModal] = useState<boolean>(false);
   const [showUpcomingModal, setShowUpcomingModal] = useState<boolean>(false);
   const [showPatientHistoryModal, setShowPatientHistoryModal] =
     useState<boolean>(false);
   const [preselectedPatient, setPreselectedPatient] =
     useState<PatientProfile | null>(null);
+  const [bookingTarget, setBookingTarget] = useState<{
+    slotId: string;
+    targetColKey: string;
+  } | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
@@ -830,19 +836,19 @@ export default function App() {
   const todayIso = getTodayIso();
 
   return (
-    <div className="print-root min-h-screen flex flex-col bg-slate-100 text-slate-900 font-ui">
+    <div className="print-root min-h-screen flex flex-col bg-slate-100 text-slate-900 font-ui overflow-x-hidden">
       {/* Top Bar */}
-      <header className="no-print sticky top-0 z-20 bg-white border-b border-slate-200 px-5 lg:px-6 h-14 flex items-center justify-between gap-8">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="no-print sticky top-0 z-20 bg-white border-b border-slate-200 px-3 sm:px-5 lg:px-6 h-14 flex items-center justify-between gap-2 sm:gap-6 lg:gap-8">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={() => setShowSidebarMobile((prev) => !prev)}
-            className="lg:hidden inline-flex items-center justify-center p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+            className="lg:hidden inline-flex items-center justify-center min-h-[40px] min-w-[40px] p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors shrink-0 cursor-pointer"
             aria-label="เปิดแถบปรับแต่งสัดส่วน"
           >
             <SlidersHorizontal className="w-4 h-4" />
           </button>
-          <span className="text-base font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+          <span className="text-sm sm:text-base font-semibold tracking-tight text-slate-900 truncate">
             ตารางนัดคลินิกแพทย์แผนไทย
           </span>
         </div>
@@ -870,51 +876,84 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <button
             type="button"
             disabled={isExportingPdf}
             onClick={handleDownloadPdf}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[38px] text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 cursor-pointer"
           >
             <FileDown className="w-3.5 h-3.5" />
-            <span>{isExportingPdf ? 'กำลังสร้าง PDF...' : 'บันทึกเป็น PDF'}</span>
+            <span className="sm:hidden">
+              {isExportingPdf ? 'กำลังสร้าง...' : 'บันทึก PDF'}
+            </span>
+            <span className="hidden sm:inline">
+              {isExportingPdf ? 'กำลังสร้าง PDF...' : 'บันทึกเป็น PDF'}
+            </span>
           </button>
         </div>
       </header>
 
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
-        {/* Inspector Sidebar */}
+        {/* Inspector Sidebar (Overlay Drawer on Mobile/Tablet, Sticky Sidebar on Desktop) */}
+        {showSidebarMobile && (
+          <div
+            className="no-print fixed inset-0 z-40 bg-slate-900/40 lg:hidden"
+            onClick={() => setShowSidebarMobile(false)}
+          />
+        )}
         <div
           className={`${
-            showSidebarMobile ? 'block' : 'hidden'
-          } lg:block lg:h-[calc(100vh-3.5rem)] lg:sticky lg:top-14 shrink-0`}
+            showSidebarMobile
+              ? 'fixed inset-y-0 left-0 z-50 w-[86vw] max-w-[320px] flex flex-col bg-white shadow-xl'
+              : 'hidden'
+          } lg:block lg:static lg:z-auto lg:w-auto lg:max-w-none lg:shadow-none lg:h-[calc(100vh-3.5rem)] lg:sticky lg:top-14 shrink-0`}
         >
-          <InspectorPanel
-            settings={settings}
-            onChangeSettings={handleChangeSettings}
-            pages={pages}
-            onUpdateColumnLabel={handleUpdateColumnLabel}
-            onUpdateColumnKind={handleUpdateColumnKind}
-            onMoveColumn={handleMoveColumn}
-            onAddColumn={handleAddColumn}
-            onRemoveColumn={handleRemoveColumn}
-            onResetDefaults={handleResetDefaults}
-            onClearEntries={handleClearEntries}
-            onExportCsv={handleExportCsv}
-            hasEntries={hasEntries}
-          />
+          {showSidebarMobile && (
+            <div className="no-print lg:hidden px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <span className="text-sm font-semibold text-slate-900">
+                ตั้งค่าตารางและรายชื่อผู้ช่วย
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowSidebarMobile(false)}
+                aria-label="ปิดแถบตั้งค่า"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+          <div className="flex-1 min-h-0 overflow-hidden h-full">
+            <InspectorPanel
+              settings={settings}
+              onChangeSettings={handleChangeSettings}
+              pages={pages}
+              onUpdateColumnLabel={handleUpdateColumnLabel}
+              onUpdateColumnKind={handleUpdateColumnKind}
+              onMoveColumn={handleMoveColumn}
+              onAddColumn={handleAddColumn}
+              onRemoveColumn={handleRemoveColumn}
+              onResetDefaults={handleResetDefaults}
+              onClearEntries={handleClearEntries}
+              onExportCsv={handleExportCsv}
+              onPrint={() => {
+                setShowSidebarMobile(false);
+                handlePrint();
+              }}
+              hasEntries={hasEntries}
+            />
+          </div>
         </div>
 
         {/* Paper Preview & Print Stage */}
-        <main className="print-container flex-1 min-w-0 bg-slate-200/75 p-4 sm:p-5 lg:px-6 lg:py-5 overflow-y-auto">
-          {/* Unified 2-Tier Workspace Toolbar */}
-          <div className="no-print max-w-[1120px] mx-auto mb-5 bg-white border border-slate-200 rounded-xl overflow-hidden">
-            {/* Tier 1: Date Selector & Primary Patient Workflow */}
-            <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-              {/* Left: Advance Date Navigation */}
-              <div className="flex flex-wrap items-center gap-2.5">
+        <main className="print-container flex-1 min-w-0 bg-slate-200/75 p-3 sm:p-5 lg:px-6 lg:py-5 pb-20 md:pb-6 overflow-y-auto">
+          {/* Single Consolidated Workspace Toolbar */}
+          <div className="no-print max-w-[1120px] mx-auto mb-4 sm:mb-5 bg-white border border-slate-200 rounded-xl px-3 sm:px-4 py-2.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              {/* Left: Date Stepper + Session Switcher (Single source of truth) */}
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                 <div className="inline-flex items-center border border-slate-200 rounded-lg bg-slate-50 overflow-hidden">
                   <button
                     type="button"
@@ -922,7 +961,7 @@ export default function App() {
                       handleSelectDate(addDaysIso(selectedDateIso, -1), true)
                     }
                     title="วันก่อนหน้า"
-                    className="p-1.5 text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center p-1.5 text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -933,7 +972,7 @@ export default function App() {
                       if (e.target.value) handleSelectDate(e.target.value, true);
                     }}
                     aria-label="เลือกวันที่นัดหมาย"
-                    className="px-2 py-1 text-xs font-mono-num text-slate-900 bg-transparent focus:outline-none cursor-pointer"
+                    className="px-1.5 sm:px-2 py-1 text-xs font-mono-num text-slate-900 bg-transparent focus:outline-none cursor-pointer"
                   />
                   <button
                     type="button"
@@ -941,7 +980,7 @@ export default function App() {
                       handleSelectDate(addDaysIso(selectedDateIso, 1), true)
                     }
                     title="วันถัดไป"
-                    className="p-1.5 text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center p-1.5 text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -951,7 +990,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => handleSelectDate(todayIso, true)}
-                    className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                    className="min-h-[34px] px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors whitespace-nowrap cursor-pointer"
                   >
                     วันนี้
                   </button>
@@ -967,28 +1006,41 @@ export default function App() {
                   </span>
                 )}
 
-                <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer pl-1">
-                  <input
-                    type="checkbox"
-                    checked={settings.dateMode === 'custom'}
-                    onChange={(e) =>
-                      handleChangeSettings(
-                        'dateMode',
-                        e.target.checked ? 'custom' : 'blank'
-                      )
+                <div className="inline-flex items-center gap-0.5 p-0.5 bg-slate-100 border border-slate-200/80 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => handleChangeSettings('sessionMode', 'inHours')}
+                    className={`min-h-[30px] px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      settings.sessionMode === 'inHours'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    ในเวลา
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleChangeSettings('sessionMode', 'afterHours')
                     }
-                    className="h-3.5 w-3.5 rounded border-slate-300 accent-teal-700"
-                  />
-                  <span className="whitespace-nowrap">พิมพ์วันที่บนหัวกระดาษ</span>
-                </label>
+                    className={`min-h-[30px] px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      settings.sessionMode === 'afterHours'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    นอกเวลา (3 รอบ)
+                  </button>
+                </div>
               </div>
 
-              {/* Right: Primary Patient Booking Actions */}
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {/* Right: Desktop Clinic & Export Actions (On mobile these sit cleanly in the bottom thumb bar / drawer) */}
+              <div className="hidden md:flex flex-wrap items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     setPreselectedPatient(null);
+                    setBookingTarget(null);
                     setShowBookingModal(true);
                   }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
@@ -1003,7 +1055,7 @@ export default function App() {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <UserRound className="w-3.5 h-3.5 text-teal-700" />
-                  <span>ประวัติคนไข้ ({patientDirectory.length})</span>
+                  <span>ประวัติ ({patientDirectory.length})</span>
                 </button>
 
                 <button
@@ -1012,70 +1064,108 @@ export default function App() {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <CalendarDays className="w-3.5 h-3.5 text-teal-700" />
-                  <span>รายการนัดทั้งหมด ({totalScheduledCount})</span>
+                  <span>นัดทั้งหมด ({totalScheduledCount})</span>
                 </button>
-              </div>
-            </div>
 
-            {/* Tier 2: Quiet Hint / Feedback & Sheet Utilities */}
-            <div className="px-4 py-2 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 text-xs">
-                {actionNotice ? (
-                  <span className="font-medium text-teal-800">
-                    {actionNotice}
-                  </span>
-                ) : (
-                  <span className="text-slate-500">
-                    คลิกพิมพ์ลงในช่องตารางได้โดยตรง ชี้ที่ช่องเพื่อรวมนัด 2 ชม. หรือกด &quot;ลงนัดคนไข้&quot; เพื่อลงนัดล่วงหน้า
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <div className="flex md:hidden items-center">
-                  <select
-                    value={viewMode}
-                    onChange={(e) => setViewMode(e.target.value as ViewMode)}
-                    aria-label="เลือกหน้าที่แสดง"
-                    className="px-2 py-1 text-xs bg-white border border-slate-300 rounded-md text-slate-800"
-                  >
-                    <option value="both">แสดงทั้ง 2 แผ่น</option>
-                    <option value="page1">แผ่นที่ 1 (5 ท่าน)</option>
-                    <option value="page2">แผ่นที่ 2 (4 ท่าน + ตู้อบ)</option>
-                  </select>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowNamesModal(true)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Users className="w-3.5 h-3.5 text-slate-500" />
-                  <span>แก้ไขชื่อผู้ช่วย</span>
-                </button>
+                <span className="h-5 w-px bg-slate-200 mx-0.5" aria-hidden="true" />
 
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  title="ส่งออกไฟล์ CSV"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-teal-700" />
-                  <span>ส่งออก CSV</span>
+                  <span>CSV</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handlePrint}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  title="สั่งพิมพ์หน้ากระดาษ"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5 text-slate-600" />
-                  <span>สั่งพิมพ์</span>
+                  <span>พิมพ์</span>
                 </button>
               </div>
             </div>
+
+            {/* Mobile-only Display Switcher inside the same card */}
+            <div className="md:hidden pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => setMobileDisplayMode('mobile')}
+                  className={`min-h-[32px] px-3 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    mobileDisplayMode === 'mobile'
+                      ? 'bg-white text-teal-800 shadow-xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  โหมดมือถือ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileDisplayMode('paper')}
+                  className={`min-h-[32px] px-3 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    mobileDisplayMode === 'paper'
+                      ? 'bg-white text-teal-800 shadow-xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  กระดาษ A4
+                </button>
+              </div>
+
+              {mobileDisplayMode === 'paper' && (
+                <select
+                  value={viewMode}
+                  onChange={(e) => setViewMode(e.target.value as ViewMode)}
+                  aria-label="เลือกหน้าที่แสดง"
+                  className="min-h-[34px] px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg text-slate-800"
+                >
+                  <option value="both">ทั้ง 2 แผ่น</option>
+                  <option value="page1">แผ่นที่ 1</option>
+                  <option value="page2">แผ่นที่ 2</option>
+                </select>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-col items-center gap-6 print:block print:gap-0">
+          {/* Mobile Touch-Friendly Schedule View (Fits 100% of every smartphone screen) */}
+          {mobileDisplayMode === 'mobile' && (
+            <div className="no-print md:hidden mb-4">
+              <MobileScheduleView
+                pages={pages}
+                timeSlots={activeTimeSlots}
+                entries={entries}
+                cabinetNotes={cabinetNotes}
+                onTapCell={(pageId, slotId, colId) => {
+                  setPreselectedPatient(null);
+                  setBookingTarget({
+                    slotId,
+                    targetColKey: `${pageId}__${colId}`,
+                  });
+                  setShowBookingModal(true);
+                }}
+                onToggleDuration={handleToggleDuration}
+                onDeleteCell={(cellKey, isCabinetOrBlank) => {
+                  handleDeleteBooking(selectedDateIso, cellKey, isCabinetOrBlank);
+                  showNotice('ลบนัดหมายแล้ว');
+                }}
+              />
+            </div>
+          )}
+
+          {/* A4 Paper Stage: Stay mounted off-screen in Mobile Mode so PDF/Print always render full 1120x790 A4 */}
+          <div
+            className={`flex flex-col items-center gap-6 print:block print:gap-0 ${
+              mobileDisplayMode === 'mobile'
+                ? 'max-md:fixed max-md:-left-[9999px] max-md:top-0 max-md:w-[1120px] max-md:opacity-0 max-md:pointer-events-none print:!static print:!left-auto print:!w-auto print:!opacity-100 print:!pointer-events-auto'
+                : ''
+            }`}
+          >
             {visiblePages.map((page) => (
               <ScaledPaperFrame key={page.id} pageLabel={page.title}>
                 <A4ScheduleSheet
@@ -1095,6 +1185,66 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      {/* Transient Toast Notice (No permanent bar clutter) */}
+      {actionNotice && (
+        <div
+          role="status"
+          className="no-print fixed bottom-18 md:bottom-5 right-4 z-40 max-w-sm px-4 py-2.5 bg-slate-900 text-white text-xs font-medium rounded-lg shadow-lg"
+        >
+          {actionNotice}
+        </div>
+      )}
+
+      {/* Mobile Fixed Thumb-Zone Bottom Bar */}
+      <nav
+        aria-label="เมนูหลักมือถือ"
+        className="no-print md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1 grid grid-cols-4 gap-1"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setPreselectedPatient(null);
+            setBookingTarget(null);
+            setShowBookingModal(true);
+          }}
+          className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 text-teal-700 font-semibold rounded-lg active:bg-teal-50 cursor-pointer"
+        >
+          <CalendarPlus className="w-5 h-5" />
+          <span className="text-[11px] leading-none">ลงนัด</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowPatientHistoryModal(true)}
+          className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 text-slate-700 font-medium rounded-lg active:bg-slate-100 cursor-pointer"
+        >
+          <UserRound className="w-5 h-5 text-slate-600" />
+          <span className="text-[11px] leading-none">
+            ประวัติ ({patientDirectory.length})
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowUpcomingModal(true)}
+          className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 text-slate-700 font-medium rounded-lg active:bg-slate-100 cursor-pointer"
+        >
+          <CalendarDays className="w-5 h-5 text-slate-600" />
+          <span className="text-[11px] leading-none">
+            นัด ({totalScheduledCount})
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowSidebarMobile(true)}
+          className="min-h-[46px] flex flex-col items-center justify-center gap-0.5 text-slate-700 font-medium rounded-lg active:bg-slate-100 cursor-pointer"
+        >
+          <SlidersHorizontal className="w-5 h-5 text-slate-600" />
+          <span className="text-[11px] leading-none">ตั้งค่า</span>
+        </button>
+      </nav>
 
       {/* Browser Autocomplete Datalists for Direct Sheet Input */}
       <datalist id="clinic-patient-names" className="no-print">
@@ -1124,30 +1274,23 @@ export default function App() {
         )}
       </datalist>
 
-      <AssistantNamesModal
-        open={showNamesModal}
-        onClose={() => setShowNamesModal(false)}
-        pages={pages}
-        onUpdateColumnLabel={handleUpdateColumnLabel}
-        onUpdateColumnKind={handleUpdateColumnKind}
-        onMoveColumn={handleMoveColumn}
-        onAddColumn={handleAddColumn}
-        onRemoveColumn={handleRemoveColumn}
-      />
-
       <BookingModal
         open={showBookingModal}
         onClose={() => {
           setShowBookingModal(false);
           setPreselectedPatient(null);
+          setBookingTarget(null);
         }}
         initialDateIso={selectedDateIso}
         initialSessionMode={settings.sessionMode}
+        initialSlotId={bookingTarget?.slotId ?? null}
+        initialTargetColKey={bookingTarget?.targetColKey ?? null}
         pages={pages}
         schedulesByDate={schedulesByDate}
         patientProfiles={patientDirectory}
         preselectedPatient={preselectedPatient}
         onSaveBooking={handleSaveBooking}
+        onDeleteBooking={handleDeleteBooking}
       />
 
       <PatientHistoryModal

@@ -35,10 +35,13 @@ export const ScaledPaperFrame: React.FC<ScaledPaperFrameProps> = ({
 
   return (
     <div className="print-sheet-page w-full flex flex-col items-center">
-      <div className="no-print w-full max-w-[1120px] flex items-center justify-between mb-2 px-1">
-        <span className="text-xs font-medium text-slate-600">{pageLabel}</span>
-        <span className="text-xs font-mono-num text-slate-500">
-          A4 แนวนอน · 297 × 210 มม. · ย่อ/ขยาย {Math.round(scale * 100)}%
+      <div className="no-print w-full max-w-[1120px] flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 mb-2 px-1">
+        <span className="text-xs font-medium text-slate-700 truncate">
+          {pageLabel}
+        </span>
+        <span className="text-[11px] sm:text-xs font-mono-num text-slate-500 whitespace-nowrap">
+          <span className="hidden sm:inline">A4 แนวนอน · 297 × 210 มม. · </span>
+          ย่อ/ขยาย {Math.round(scale * 100)}%
         </span>
       </div>
 

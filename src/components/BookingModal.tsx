@@ -21,6 +21,8 @@ interface BookingModalProps {
   onClose: () => void;
   initialDateIso: string;
   initialSessionMode: SessionMode;
+  initialSlotId?: string | null;
+  initialTargetColKey?: string | null;
   pages: SchedulePageData[];
   schedulesByDate: SchedulesByDate;
   patientProfiles: PatientProfile[];
@@ -37,6 +39,11 @@ interface BookingModalProps {
     note: string;
     jumpToDate: boolean;
   }) => void;
+  onDeleteBooking?: (
+    dateIso: string,
+    cellKey: string,
+    isCabinetOrBlank: boolean
+  ) => void;
 }
 
 export const BookingModal: React.FC<BookingModalProps> = ({
@@ -44,11 +51,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   onClose,
   initialDateIso,
   initialSessionMode,
+  initialSlotId,
+  initialTargetColKey,
   pages,
   schedulesByDate,
   patientProfiles,
   preselectedPatient,
   onSaveBooking,
+  onDeleteBooking,
 }) => {
   const [dateIso, setDateIso] = useState(initialDateIso);
   const [sessionMode, setSessionMode] = useState<SessionMode>(initialSessionMode);
@@ -93,23 +103,60 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     if (!open) return;
     setDateIso(initialDateIso);
     setSessionMode(initialSessionMode);
-    setDurationHours(1);
     setSavedBanner(null);
+    setShowSuggestions(false);
+
+    if (initialSlotId) {
+      setSlotId(initialSlotId);
+    }
+    if (initialTargetColKey) {
+      setTargetColKey(initialTargetColKey);
+    }
+
     if (preselectedPatient) {
+      setDurationHours(1);
       setName(preselectedPatient.name);
       setHn(preselectedPatient.hn);
       setPhone(preselectedPatient.phone);
       setSymptom(preselectedPatient.defaultSymptom);
-      setShowSuggestions(false);
+      setNote('');
+    } else if (initialSlotId && initialTargetColKey) {
+      const [pId, cId] = initialTargetColKey.split('__');
+      const targetCol = allColumns.find((c) => c.compositeKey === initialTargetColKey);
+      const day = schedulesByDate[initialDateIso];
+      const cellKey = `${pId}__${initialSlotId}__${cId}`;
+      if (targetCol?.col.kind === 'practitioner') {
+        const existing = day?.entries[cellKey];
+        setName(existing?.name ?? '');
+        setHn(existing?.hn ?? '');
+        setPhone(existing?.phone ?? '');
+        setSymptom(existing?.symptom ?? '');
+        setDurationHours(existing?.durationHours === 2 ? 2 : 1);
+        setNote('');
+      } else {
+        setDurationHours(1);
+        setName('');
+        setHn('');
+        setPhone('');
+        setSymptom('');
+        setNote(day?.cabinetNotes[cellKey] ?? '');
+      }
     } else {
+      setDurationHours(1);
       setName('');
       setHn('');
       setPhone('');
       setSymptom('');
       setNote('');
-      setShowSuggestions(false);
     }
-  }, [open, initialDateIso, initialSessionMode, preselectedPatient]);
+  }, [
+    open,
+    initialDateIso,
+    initialSessionMode,
+    initialSlotId,
+    initialTargetColKey,
+    preselectedPatient,
+  ]);
 
   useEffect(() => {
     if (!open) return;
@@ -251,9 +298,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const todayIso = getTodayIso();
 
+  const isEditingExistingCell = Boolean(
+    selectedColObj &&
+      slotId &&
+      dayData &&
+      (isPractitioner
+        ? dayData.entries[`${selectedColObj.pageId}__${slotId}__${selectedColObj.col.id}`]
+        : dayData.cabinetNotes[`${selectedColObj.pageId}__${slotId}__${selectedColObj.col.id}`])
+  );
+
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+      className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/45 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="booking-modal-title"
@@ -261,7 +317,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-xl max-h-[90vh] flex flex-col bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
+      <div className="w-full max-w-xl max-h-[92vh] flex flex-col bg-white border border-slate-200 rounded-t-2xl sm:rounded-xl shadow-lg overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
@@ -617,30 +673,48 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-          >
-            ยกเลิก
-          </button>
-          <button
-            type="button"
-            disabled={!canSubmit}
-            onClick={() => handleSubmit(true)}
-            className="px-4 py-2 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 disabled:opacity-40 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-          >
-            บันทึกและลงนัดต่อ
-          </button>
-          <button
-            type="button"
-            disabled={!canSubmit}
-            onClick={() => handleSubmit(false)}
-            className="px-4 py-2 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-40 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-          >
-            บันทึกและเปิดดูตาราง
-          </button>
+        <div className="px-4 sm:px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            {isEditingExistingCell && onDeleteBooking && selectedColObj && (
+              <button
+                type="button"
+                onClick={() => {
+                  const cellKey = `${selectedColObj.pageId}__${slotId}__${selectedColObj.col.id}`;
+                  onDeleteBooking(dateIso, cellKey, !isPractitioner);
+                  onClose();
+                }}
+                className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              >
+                ลบนัดนี้
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[38px] px-3.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="button"
+              disabled={!canSubmit}
+              onClick={() => handleSubmit(true)}
+              className="hidden sm:inline-flex items-center min-h-[38px] px-3.5 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 disabled:opacity-40 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              บันทึกและลงนัดต่อ
+            </button>
+            <button
+              type="button"
+              disabled={!canSubmit}
+              onClick={() => handleSubmit(false)}
+              className="min-h-[38px] px-4 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-40 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              บันทึกนัด
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, Download, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, Plus, Printer, RotateCcw } from 'lucide-react';
 import {
   BorderWeightPreset,
   ColumnKind,
@@ -7,7 +7,6 @@ import {
   LineStylePreset,
   MarginPreset,
   SchedulePageData,
-  SessionMode,
   SheetSettings,
   SurfaceTintPreset,
 } from '../types/schedule';
@@ -39,6 +38,7 @@ interface InspectorPanelProps {
   onResetDefaults: () => void;
   onClearEntries: () => void;
   onExportCsv: () => void;
+  onPrint: () => void;
   hasEntries: boolean;
 }
 
@@ -56,6 +56,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onResetDefaults,
   onClearEntries,
   onExportCsv,
+  onPrint,
   hasEntries,
 }) => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('assistants');
@@ -69,38 +70,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
   return (
     <aside className="no-print w-full lg:w-[276px] xl:w-[284px] h-full shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col">
-      {/* Top Pinned Session Switcher + Clean 3-Tab Bar */}
-      <div className="p-4 border-b border-slate-200 space-y-3 shrink-0">
-        <div className="space-y-1.5">
-          <span className="block text-xs font-semibold text-slate-800">
-            ประเภทใบนัด
-          </span>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-            {(
-              [
-                { id: 'inHours', label: 'ในเวลาราชการ' },
-                { id: 'afterHours', label: 'นอกเวลา (3 รอบ)' },
-              ] as Array<{ id: SessionMode; label: string }>
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => onChangeSettings('sessionMode', opt.id)}
-                className={segmentedBtn(settings.sessionMode === opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-          {settings.sessionMode === 'afterHours' && (
-            <p className="text-[11px] text-slate-500">
-              รอบ 16.30 – 17.30 · 17.30 – 18.30 · 18.30 – 19.30 น.
-            </p>
-          )}
-        </div>
-
-        {/* Clean 3-tab section selector to prevent sidebar clutter */}
-        <div className="grid grid-cols-3 border-b border-slate-200 -mx-4 px-4">
+      {/* Clean 3-Tab Bar */}
+      <div className="px-4 pt-3.5 border-b border-slate-200 shrink-0">
+        <div className="grid grid-cols-3">
           {(
             [
               { id: 'assistants', label: 'ผู้ช่วย' },
@@ -217,7 +189,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         title="ลบคอลัมน์"
                         className="p-1 text-slate-400 hover:text-red-600 disabled:opacity-25 disabled:pointer-events-none rounded transition-colors cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <span className="text-xs leading-none px-0.5">×</span>
                       </button>
                     </div>
                   ))}
@@ -480,7 +452,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
             <div className="space-y-1.5">
               <label className="block text-xs font-medium text-slate-600">
-                รูปแบบวันที่บนหัวกระดาษ
+                วันที่บนหัวกระดาษ
               </label>
               <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
                 <button
@@ -488,26 +460,16 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   onClick={() => onChangeSettings('dateMode', 'blank')}
                   className={segmentedBtn(settings.dateMode === 'blank')}
                 >
-                  เว้นช่องเขียนมือ
+                  เว้นเขียนมือ
                 </button>
                 <button
                   type="button"
                   onClick={() => onChangeSettings('dateMode', 'custom')}
                   className={segmentedBtn(settings.dateMode === 'custom')}
                 >
-                  ระบุวันที่
+                  พิมพ์ตามวันที่เลือก
                 </button>
               </div>
-              {settings.dateMode === 'custom' && (
-                <input
-                  type="date"
-                  value={settings.customDateIso}
-                  onChange={(e) =>
-                    onChangeSettings('customDateIso', e.target.value)
-                  }
-                  className="w-full mt-1.5 px-2.5 py-1.5 text-xs font-mono-num text-slate-900 bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-600"
-                />
-              )}
             </div>
           </div>
         )}
@@ -515,31 +477,42 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
       {/* Bottom Compact Utility Footer */}
       <div className="p-3.5 border-t border-slate-200 bg-slate-50/70 space-y-2 shrink-0">
-        <div className="flex items-center gap-2">
+        {/* Export/Print shown inside mobile drawer only (on desktop they live in the main toolbar) */}
+        <div className="flex md:hidden items-center gap-2">
           <button
             type="button"
             onClick={onExportCsv}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-teal-900 bg-teal-50 hover:bg-teal-100 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-teal-900 bg-teal-50 hover:bg-teal-100 rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             ส่งออก CSV
           </button>
           <button
             type="button"
-            onClick={onResetDefaults}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            onClick={onPrint}
+            className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            คืนค่าเริ่มต้น
+            <Printer className="w-3.5 h-3.5" />
+            สั่งพิมพ์
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={onResetDefaults}
+          className="w-full min-h-[36px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          คืนค่ารูปแบบตารางเริ่มต้น
+        </button>
+
         {hasEntries && (
           <button
             type="button"
             onClick={onClearEntries}
-            className="w-full px-2.5 py-1.5 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+            className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-md transition-colors whitespace-nowrap cursor-pointer"
           >
-            ล้างข้อมูลผู้รับบริการที่พิมพ์ไว้
+            ล้างข้อมูลนัดของวันนี้
           </button>
         )}
       </div>
